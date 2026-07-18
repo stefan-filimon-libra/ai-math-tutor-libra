@@ -1,0 +1,3 @@
+- Fisier md cu teoreme si daca studentul intreaba din teorema ia din fisier.
+- Tool care deseneaza forme geometrice 2D sau 3D
+- Tool care deseneaza un grafic pe baza unei functii

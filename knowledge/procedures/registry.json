@@ -1,0 +1,14 @@
+[
+    {
+        "id": "advanced_student",
+        "name": "Advanced Student Procedure",
+        "description": "Apply these when you deduce that the student already understands fundamental math concepts.",
+        "always_load": false
+    },
+    {
+        "id": "exam_procedure",
+        "name": "Exam Procedure",
+        "description": "Explains the optional procedure that you have to take when the student is preparing for an exam.",
+        "always_load": false
+    }
+]
