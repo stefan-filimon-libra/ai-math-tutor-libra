@@ -17,7 +17,7 @@ def count_tokens(text):
     return nr_tokens
 
 
-def _tool_to_dict(self, tool: Tool):
+def _tool_to_dict(tool: Tool):
     return {
         "type": "function",
         "function": {
