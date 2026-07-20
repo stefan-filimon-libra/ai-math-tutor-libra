@@ -3,10 +3,12 @@ Handles knowledge files where always_load is false in the JSON registry.
 Function chunk_text is splitting text in chunks of size CHUNK_SIZE.
 """
 
-from pathlib import Path
 import json
+import logging
+from pathlib import Path
 from config import CHUNK_SIZE
 
+logger = logging.getLogger(__name__)
 
 def chunk_text(text, chunk_size):
     try:
@@ -18,7 +20,7 @@ def chunk_text(text, chunk_size):
             for i in range(0, len(words), chunk_size)
         ]
     except Exception as e:
-        print(f"[ERROR] Eroare la generarea chunk-urilor in functia chunk_text: {e}")
+        logger.error(f"Eroare la generarea chunk-urilor în funcția chunk_text: {e}")
         return []
 
 
@@ -32,7 +34,7 @@ def handle_optional_loads():
         with open(facts_registry_path, encoding="utf-8") as f:
             facts_registry = json.load(f)
     except Exception as e:
-        print(f"[ERROR] Eroare la citirea fisierului {facts_registry_path}: {e}")
+        logger.error(f"Eroare la citirea fișierului {facts_registry_path}: {e}")
         facts_registry = []
 
     for object in facts_registry:
@@ -41,12 +43,13 @@ def handle_optional_loads():
                 doc_id = object.get("id")
 
                 if not doc_id:
-                    print("[WARNING] Un element din facts_registry nu contine un id.")
+                    logger.warning("Un element din facts_registry nu conține un ID. Se trece peste.")
+                    continue
 
                 md_file = Path(facts_path) / f"{doc_id}.md"
 
                 if not md_file.exists():
-                    print(f"[ERROR] Fisierul '{md_file}' nu exista pe disc.")
+                    logger.error(f"Fișierul '{md_file}' specificat în registru nu există pe disc.")
                     continue
 
                 with open(md_file, encoding="utf-8") as f:
@@ -63,7 +66,7 @@ def handle_optional_loads():
                         }
                     )
         except Exception as e:
-            print(f"[ERROR] Eroare la procesarea fisierului din facts: {e}")
+            logger.error(f"Eroare la procesarea fișierului din facts: {e}")
 
     procedure_path = "knowledge/procedures/"
     procedure_registry_path = Path("knowledge/procedures/registry.json")
@@ -72,7 +75,7 @@ def handle_optional_loads():
         with open(procedure_registry_path, encoding="utf-8") as f:
             procedure_registry = json.load(f)
     except Exception as e:
-        print(f"[ERROR] Eroare la citirea fișierului {procedure_registry_path}: {e}")
+        logger.error(f"Eroare la citirea fișierului {procedure_registry_path}: {e}")
         procedure_registry = []
 
     for object in procedure_registry:
@@ -81,15 +84,13 @@ def handle_optional_loads():
                 doc_id = object.get("id")
 
                 if not doc_id:
-                    print(
-                        "[WARNING] Un element din procedure_registry nu contine un id."
-                    )
+                    logger.warning("Un element din procedure_registry nu conține un ID. Se trece peste.")
                     continue
 
                 md_file = Path(procedure_path) / f"{object.get('id')}.md"
 
                 if not md_file.exists():
-                    print(f"[ERROR] Fisierul '{md_file}' nu exista pe disc.")
+                    logger.error(f"Fișierul '{md_file}' specificat în registru nu există pe disc.")
                     continue
 
                 with open(md_file, encoding="utf-8") as f:
@@ -105,6 +106,6 @@ def handle_optional_loads():
                         }
                     )
         except Exception as e:
-            print(f"Eroare la procesarea fisierului din facts: {e}")
+            logger.error(f"Eroare la procesarea fișierului din procedures: {e}")
 
     return optional_sections

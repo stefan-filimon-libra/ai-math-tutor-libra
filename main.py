@@ -4,6 +4,7 @@ Application entry point.
 This module provides a simple command-line
 interface for interacting with the agent.
 """
+import logging
 
 from agent import Agent
 from llm_client import LLMClient
@@ -12,6 +13,11 @@ from tools.tools import tools
 from embedding_generator import generate_and_save_embeddings
 
 def main():
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s - %(levelname)s - [%(filename)s:%(lineno)d] - %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S"
+    )
     context = ConversationContext()
 
     generate_and_save_embeddings()

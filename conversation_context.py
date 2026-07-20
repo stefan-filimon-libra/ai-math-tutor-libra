@@ -5,12 +5,15 @@ This module is responsible for storing and retrieving
 messages exchanged between the user and the AI assistant.
 """
 
-# from config import SYSTEM_PROMPT
 import json
+import logging
 from pathlib import Path
 
 from utils import count_tokens
 from config import INPUT_TOKEN_PRICE_PER_MILLION, OUTPUT_TOKEN_PRICE_PER_MILLION
+
+# Inițializăm logger-ul pentru acest modul
+logger = logging.getLogger(__name__)
 
 
 class ConversationContext:
@@ -28,14 +31,14 @@ class ConversationContext:
             with open(facts_registry_path, encoding="utf-8") as f:
                 facts_registry = json.load(f)
         except Exception as e:
-            print(f"[ERROR] Eroare la citirea facts_registry: {e}")
+            logger.error(f"Eroare la citirea facts_registry: {e}")
             facts_registry = []
 
         try:
             with open(procedure_registry_path, encoding="utf-8") as f:
                 procedure_registry = json.load(f)
         except Exception as e:
-            print(f"[ERROR] Eroare la citirea procedure_registry: {e}")
+            logger.error(f"Eroare la citirea procedure_registry: {e}")
             procedure_registry = []
 
         sections = []
@@ -46,8 +49,8 @@ class ConversationContext:
                     content = file.read_text(encoding="utf-8").strip()
                     sections.append(f"# {file.name} \n\n{content}")
                 except Exception as e:
-                    print(
-                        f"[ERROR] Eroare la citirea fișierului de prompt '{file.name}': {e}"
+                    logger.error(
+                        f"Eroare la citirea fișierului de prompt '{file.name}': {e}"
                     )
 
         for file in facts_registry:
@@ -57,7 +60,7 @@ class ConversationContext:
                     try:
                         sections.append(md_file.read_text(encoding="utf-8").strip())
                     except Exception as e:
-                        print(f"[ERROR] Eroare la citirea fact-ului '{md_file}': {e}")
+                        logger.error(f"Eroare la citirea fact-ului '{md_file}': {e}")
 
         for file in procedure_registry:
             if file.get("always_load"):
@@ -66,7 +69,7 @@ class ConversationContext:
                     try:
                         sections.append(md_file.read_text(encoding="utf-8").strip())
                     except Exception as e:
-                        print(f"[ERROR] Eroare la citirea procedurii '{md_file}': {e}")
+                        logger.error(f"Eroare la citirea procedurii '{md_file}': {e}")
 
         return {"role": "system", "content": "\n\n".join(sections)}
 
@@ -81,14 +84,14 @@ class ConversationContext:
         self.output_tokens += count_tokens(message)
 
     def show_current_context_tokens(self):
-        print(f"Consumul de tokeni pentru mesajele utilizator: {self.input_tokens}")
-        print(f"Consumul de tokeni pentru mesajele agentului: {self.output_tokens}")
-        print(f"Consumul de tokeni totali: {self.input_tokens + self.output_tokens}")
+        total_tokens = self.input_tokens + self.output_tokens
         total_cost_tokeni = (
             self.input_tokens * INPUT_TOKEN_PRICE_PER_MILLION / 1_000_000
             + self.output_tokens * OUTPUT_TOKEN_PRICE_PER_MILLION / 1_000_000
         )
-        print(f"Costul total pentru tokeni: {total_cost_tokeni}")
+        logger.info(
+            f"Token Usage - Input: {self.input_tokens} | Output: {self.output_tokens} | Total: {total_tokens} | Cost: ${total_cost_tokeni:.6f}"
+        )
 
     def recalculate_tokens(self):
         self.input_tokens = 0
@@ -101,7 +104,7 @@ class ConversationContext:
                 else:
                     self.output_tokens += nr_tokens
             except Exception as e:
-                print(f"[ERROR] Eroare la recalcularea tokenilor: {e}")
+                logger.error(f"Eroare la recalcularea tokenilor pentru mesajul din istoric: {e}")
 
     def compress_context(self, llm_client, keep_last_n_turns=3):
         messages_to_keep = keep_last_n_turns * 2
@@ -110,12 +113,12 @@ class ConversationContext:
             return
 
         try:
+            logger.info("Începe procesul de comprimare a istoricului de conversație...")
             system_prompt = self.messages[0]
             recent_messages = self.messages[-messages_to_keep:]
             messages_to_summarize = self.messages[1:-messages_to_keep]
 
             conversation_text = ""
-
             for message in messages_to_summarize:
                 role_label = (
                     "Utilizator" if message.get("role") == "user" else "Asistent"
@@ -133,8 +136,7 @@ class ConversationContext:
                 },
             ]
 
-            response = self.llm_client.generate_response(summary_prompt)
-
+            response = llm_client.generate_response(summary_prompt)
             context_summary = response["message"]["content"]
 
             summary_message = {
@@ -144,5 +146,6 @@ class ConversationContext:
 
             self.messages = [system_prompt, summary_message] + recent_messages
             self.recalculate_tokens()
+            logger.info("Contextul a fost comprimat cu succes!")
         except Exception as e:
-            print(f"[ERROR] Eroare la comprimarea contextului: {e}")
+            logger.error(f"Eroare la comprimarea contextului: {e}")

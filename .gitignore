@@ -1,3 +1,6 @@
 api.py
 __pycache__/
 venv/
+.pytest_cache
+.coverage
+tools/possible_tools.md

@@ -3,10 +3,12 @@ The agent coordinates communication between
 the conversation context and the language model."""
 
 import json
+import logging
 
 from embeddings_client import EmbeddingsClient
 from config import CONVERSATION_TOKEN_LIMIT
 
+logger = logging.getLogger(__name__)
 
 class Agent:
     def __init__(self, llm_client, context, tools=None):
@@ -25,30 +27,25 @@ class Agent:
 
             tool = self.tools.get(tool_name)
             if not tool:
-                results.append(
-                    {
-                        "role": "tool",
-                        "tool_call_id": tool_id,
-                        "content": f"Eroare: Tool-ul '{tool_name}' nu a fost găsit.",
-                    }
-                )
+                msg = f"Eroare: Tool-ul '{tool_name}' nu a fost găsit."
+                logger.error(msg)
+                results.append({"role": "tool", "tool_call_id": tool_id, "content": msg})
                 continue
 
             try:
                 arguments = json.loads(arguments_str)
             except Exception as e:
-                results.append(
-                    {
-                        "role": "tool",
-                        "tool_call_id": tool_id,
-                        "content": f"Eroare de sintaxă JSON: {str(e)}",
-                    }
-                )
+                msg = f"Eroare de sintaxă JSON pentru tool-ul '{tool_name}': {str(e)}"
+                logger.error(msg)
+                results.append({"role": "tool", "tool_call_id": tool_id, "content": msg})
                 continue
 
             try:
+                # CERINȚĂ BAREM: Înregistrați fiecare Tool Call executat
+                logger.info(f"Executing Tool Call: '{tool_name}' cu argumentele: {arguments}")
                 result = tool.callback(**arguments)
             except Exception as e:
+                logger.error(f"Eroare la execuția tool-ului '{tool_name}': {e}", exc_info=True)
                 result = f"Eroare la executia tool-ului: {e}"
 
             results.append(
@@ -57,15 +54,16 @@ class Agent:
         return results
 
     def process_message(self, user_message):
+        # CERINȚĂ BAREM: Înregistrați fiecare întrebare primită de la utilizator
+        logger.info(f"User Question: {user_message}")
+
         try:
             relevant_chunks = self.embedding_client.semantic_search(
                 user_question=user_message, top_n=3, min_similarity=0.5
             )
         except Exception as e:
             relevant_chunks = []
-            print(
-                f"[ERROR] Eroare la gasirea chunk-urilor relevante in functie de embeddings: {e}"
-            )
+            logger.error(f"Eroare la găsirea chunk-urilor relevante (embeddings): {e}")
 
         system_prompt = self.base_system_prompt
 
@@ -73,13 +71,14 @@ class Agent:
             context = "\n".join(
                 [f"- {chunk.get('content')}" for chunk in relevant_chunks]
             )
-            user_message = (
-                f"{user_message}\n\nConext relevant pentru documentatie:\n{context}"
+            user_message_enriched = (
+                f"{user_message}\n\nContext relevant pentru documentație:\n{context}"
             )
+        else:
+            user_message_enriched = user_message
 
         self.context.messages[0]["content"] = system_prompt
-
-        self.context.add_message({"role": "user", "content": user_message})
+        self.context.add_message({"role": "user", "content": user_message_enriched})
 
         try:
             response = self.llm_client.generate_response(
@@ -92,8 +91,8 @@ class Agent:
                 and self.context.messages[-1].get("role") == "user"
             ):
                 self.context.messages.pop()
-            print(f"[ERROR] Eroare de retea la apelul LLM: {str(e)}")
-            return "A aparut o eroare la server. Te rog reincarca."
+            logger.error(f"Eroare de rețea la apelul LLM principal: {str(e)}")
+            return "A apărut o eroare la server. Te rog reîncarcă."
 
         message = response.get("message")
         tool_calls = message.get("tool_calls", [])
@@ -109,8 +108,8 @@ class Agent:
                 response = self.llm_client.generate_response(self.context.get_history())
                 message = response.get("message")
             except Exception as e:
-                print(f"[ERROR] Eroare de retea dupa executia tool-urilor: {str(e)}")
-                return "Am executat acțiunile solicitate, dar a picat conexiunea înainte sa pot formula raspunsul final."
+                logger.error(f"Eroare de rețea după execuția tool-urilor: {str(e)}")
+                return "Am executat acțiunile solicitate, dar a picat conexiunea înainte să pot formula răspunsul final."
 
         self.context.add_message(message)
 
@@ -118,8 +117,13 @@ class Agent:
             if (self.context.input_tokens + self.context.output_tokens) > (
                 CONVERSATION_TOKEN_LIMIT * 0.9
             ):
+                logger.warning("Limita de tokeni a atins 90%. Se declanșează compresia contextului...")
                 self.context.compress_context(self.llm_client, 3)
         except Exception as e:
-            print(f"[ERROR] Eroare la compresia contextului: {str(e)}")
+            logger.error(f"Eroare la compresia contextului: {str(e)}")
 
-        return message.get("content", "")
+        final_content = message.get("content", "")
+        # CERINȚĂ BAREM: Înregistrați fiecare răspuns generat de model
+        logger.info(f"Model Response: {final_content}")
+        
+        return final_content

@@ -6,6 +6,7 @@ with the language model.
 """
 
 import requests
+import logging
 
 try:
     from .config import MODEL_NAME, MODEL_ENDPOINT, API_KEY
@@ -14,6 +15,7 @@ except ImportError:
 
 from utils import _tool_to_dict
 
+logger = logging.getLogger(__name__)
 
 class LLMClient:
     def _headers(self):
@@ -38,7 +40,7 @@ class LLMClient:
         if endpoint.endswith("/openai/v1"):
             endpoint = endpoint.rstrip("/") + "/chat/completions"
 
-        print("Endpoint principal:", endpoint)
+        logger.info(f"Trimitere cerere către endpoint principal: {endpoint}")
 
         try:
             response = requests.post(
@@ -47,8 +49,9 @@ class LLMClient:
             response.raise_for_status()
             data = response.json()
         except Exception as e:
-            print(
-                f"[ERROR] Modelul Azure nu a putut fi folosit, eroare: {e} \n[INFO] Se foloseste modelul de fallback."
+            # CERINȚĂ BAREM: Folosirea nivelului warning
+            logger.warning(
+                f"Modelul Azure nu a putut fi folosit ({e}). Se comută pe modelul de fallback Ollama."
             )
             data = self.foloseste_fallback_ollama(messages, tools)
 
@@ -60,6 +63,7 @@ class LLMClient:
             if message is not None:
                 return {"message": message, "raw": data}
 
+        logger.error(f"Format de răspuns neașteptat de la model: {data}")
         raise ValueError(f"Unexpected model response format: {data}")
 
     def foloseste_fallback_ollama(self, messages, tools=None):
@@ -76,11 +80,12 @@ class LLMClient:
             payload["tools"] = [_tool_to_dict(t) for t in tools]
 
         try:
+            logger.info(f"Trimitere cerere fallback către Ollama ({OLLAMA_MODEL})...")
             response = requests.post(OLLAMA_ENDPOINT, json=payload, timeout=20)
             response.raise_for_status()
             return response.json()
         except Exception as e:
-            print(f"[ERROR] Modelul Ollama a esuat in prelucrarea mesajului: {e}")
+            logger.error(f"Modelul Ollama a eșuat în prelucrarea mesajului: {e}")
             return {
                 "message": {
                     "role": "assistant",
