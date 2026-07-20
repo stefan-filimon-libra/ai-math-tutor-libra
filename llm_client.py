@@ -44,7 +44,7 @@ class LLMClient:
 
         try:
             response = requests.post(
-                endpoint, json=payload, headers=self._headers(), timeout=20
+                endpoint, json=payload, headers=self._headers(), timeout=60
             )
             response.raise_for_status()
             data = response.json()
@@ -81,7 +81,7 @@ class LLMClient:
 
         try:
             logger.info(f"Trimitere cerere fallback către Ollama ({OLLAMA_MODEL})...")
-            response = requests.post(OLLAMA_ENDPOINT, json=payload, timeout=20)
+            response = requests.post(OLLAMA_ENDPOINT, json=payload, timeout=90)
             response.raise_for_status()
             return response.json()
         except Exception as e:

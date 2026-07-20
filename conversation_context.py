@@ -92,6 +92,7 @@ class ConversationContext:
         logger.info(
             f"Token Usage - Input: {self.input_tokens} | Output: {self.output_tokens} | Total: {total_tokens} | Cost: ${total_cost_tokeni:.6f}"
         )
+        return total_cost_tokeni
 
     def recalculate_tokens(self):
         self.input_tokens = 0
