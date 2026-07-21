@@ -8,8 +8,7 @@ def matrix_calculator(matrix_data, operation):
         
         result_text = [f"### Rezultat Operație Matrice: {operation.upper()}"]
         result_text.append(f"Matricea introdusă are dimensiunea ${rows} \\times {cols}$:")
-        
-        # Formatare matrice în stil LaTeX bmatrix pentru aspect vizual frumos
+
         def to_latex_matrix(arr):
             matrix_str = " \\\\ ".join([" & ".join([f"{val:.2f}" for val in row]) for row in arr])
             return f"$$ \\begin{{bmatrix}} {matrix_str} \\end{{bmatrix}} $$"
