@@ -7,7 +7,7 @@ Ricky is based on the gpt-5-mini model with qwen3-8b as the backup model.
 ## Tools
 Tools he can use:
 - lucky number = calculates a lucky number based on a the birthdate you give
-- matrix calculator = can do multiple 
+- matrix calculator = can do multiple matrix operations
 - equation solver = used to calculate linear and quadratic functions
 - shape drawer = draws a 2D shape
 
